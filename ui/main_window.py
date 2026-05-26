@@ -4,6 +4,7 @@ from models.session import Session
 from ui.clients_page import ClientsPage
 from ui.dictionaries_page import DictionariesPage
 from ui.orders_page import OrdersPage
+from ui.production_page import ProductionPage
 
 
 class MainFrame(ctk.CTkFrame):
@@ -36,36 +37,16 @@ class MainFrame(ctk.CTkFrame):
         user_info.pack(pady=20, padx=10)
 
         # Передача callback-функцій кнопкам
+        # Динамічні кнопки залежно від ролі
         if self.role == "Менеджер":
             self.add_menu_btn("Клієнти", lambda: self.show_page(ClientsPage))
-            # Динамічні кнопки залежно від ролі
-            if self.role == "Менеджер":
-                self.add_menu_btn("Клієнти", lambda: self.show_page(ClientsPage))
-                self.add_menu_btn("Замовлення", lambda: self.show_page(OrdersPage))  # <--- ОНОВЛЕНО
-            elif self.role == "Майстер виробництва":
-                self.add_menu_btn("Виробничі завдання", lambda: self.show_welcome_screen())
-            elif self.role == "Адміністратор":
-                self.add_menu_btn("Клієнти", lambda: self.show_page(ClientsPage))
-                self.add_menu_btn("Замовлення", lambda: self.show_page(OrdersPage))  # <--- ОНОВЛЕНО
-                self.add_menu_btn("Довідники", lambda: self.show_page(DictionariesPage))
-                self.add_menu_btn("Звіти", lambda: self.show_welcome_screen())
-                self.add_menu_btn("Користувачі", lambda: self.show_welcome_screen())
+            self.add_menu_btn("Замовлення", lambda: self.show_page(OrdersPage))
         elif self.role == "Майстер виробництва":
-            self.add_menu_btn("Виробничі завдання", lambda: self.show_welcome_screen())
+            self.add_menu_btn("Виробничі завдання", lambda: self.show_page(ProductionPage))  # <--- ОНОВЛЕНО
         elif self.role == "Адміністратор":
             self.add_menu_btn("Клієнти", lambda: self.show_page(ClientsPage))
-            # Динамічні кнопки залежно від ролі
-            if self.role == "Менеджер":
-                self.add_menu_btn("Клієнти", lambda: self.show_page(ClientsPage))
-                self.add_menu_btn("Замовлення", lambda: self.show_page(OrdersPage))  # <--- ОНОВЛЕНО
-            elif self.role == "Майстер виробництва":
-                self.add_menu_btn("Виробничі завдання", lambda: self.show_welcome_screen())
-            elif self.role == "Адміністратор":
-                self.add_menu_btn("Клієнти", lambda: self.show_page(ClientsPage))
-                self.add_menu_btn("Замовлення", lambda: self.show_page(OrdersPage))  # <--- ОНОВЛЕНО
-                self.add_menu_btn("Довідники", lambda: self.show_page(DictionariesPage))
-                self.add_menu_btn("Звіти", lambda: self.show_welcome_screen())
-                self.add_menu_btn("Користувачі", lambda: self.show_welcome_screen())
+            self.add_menu_btn("Замовлення", lambda: self.show_page(OrdersPage))
+            self.add_menu_btn("Виробництво", lambda: self.show_page(ProductionPage))  # <--- ОНОВЛЕНО
             self.add_menu_btn("Довідники", lambda: self.show_page(DictionariesPage))
             self.add_menu_btn("Звіти", lambda: self.show_welcome_screen())
             self.add_menu_btn("Користувачі", lambda: self.show_welcome_screen())

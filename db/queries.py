@@ -141,3 +141,82 @@ def get_order_tasks(order_id: int):
         """
         cursor.execute(query, (order_id,))
         return [dict(row) for row in cursor.fetchall()]
+
+
+# db/queries.py (додайте в кінець файлу)
+
+def get_production_tasks(status_filter="Всі"):
+    with DBManager() as cursor:
+        query = """
+            SELECT в.id, з.id AS order_id, к.повна_назва AS клієнт, 
+                   COALESCE(пр.повне_імя, 'Не призначено') AS працівник,
+                   с.назва AS статус, в.планова_дата, в.фактична_дата
+            FROM ВИРОБНИЧЕ_ЗАВДАННЯ в
+            JOIN ЗАМОВЛЕННЯ з ON в.замовлення_id = з.id
+            JOIN КЛІЄНТ к ON з.клієнт_id = к.id
+            LEFT JOIN ПРАЦІВНИК пр ON в.працівник_id = пр.id
+            JOIN СТАТУС с ON в.статус_id = с.id
+        """
+        params = []
+        if status_filter != "Всі":
+            query += " WHERE с.назва = ?"
+            params.append(status_filter)
+
+        query += " ORDER BY в.id DESC"
+        cursor.execute(query, params)
+        return [dict(row) for row in cursor.fetchall()]
+
+
+def get_all_workers():
+    with DBManager() as cursor:
+        cursor.execute("SELECT id, повне_імя, посада FROM ПРАЦІВНИК")
+        return [dict(row) for row in cursor.fetchall()]
+
+
+def update_task_worker(task_id: int, worker_id: int):
+    with DBManager() as cursor:
+        cursor.execute("UPDATE ВИРОБНИЧЕ_ЗАВДАННЯ SET працівник_id = ? WHERE id = ?", (worker_id, task_id))
+
+
+def update_task_status(task_id: int, status_name: str):
+    with DBManager() as cursor:
+        # Отримуємо ID потрібного статусу
+        cursor.execute("SELECT id FROM СТАТУС WHERE назва = ?", (status_name,))
+        status_row = cursor.fetchone()
+
+        # Якщо статус "Призупинено" ще не існує в БД (згідно вимог Фази 6), створюємо його
+        if not status_row:
+            cursor.execute("INSERT INTO СТАТУС (назва) VALUES (?)", (status_name,))
+            status_id = cursor.lastrowid
+        else:
+            status_id = status_row['id']
+
+        # 1. Оновлюємо статус завдання. Якщо "Виконано" (Готово) - фіксуємо поточну дату
+        if status_name == "Виконано":
+            cursor.execute("UPDATE ВИРОБНИЧЕ_ЗАВДАННЯ SET статус_id = ?, фактична_дата = DATE('now') WHERE id = ?",
+                           (status_id, task_id))
+        else:
+            cursor.execute("UPDATE ВИРОБНИЧЕ_ЗАВДАННЯ SET статус_id = ?, фактична_дата = NULL WHERE id = ?",
+                           (status_id, task_id))
+
+        # 2. Тригер синхронізації статусу ЗАМОВЛЕННЯ
+        cursor.execute("SELECT замовлення_id FROM ВИРОБНИЧЕ_ЗАВДАННЯ WHERE id = ?", (task_id,))
+        order_id = cursor.fetchone()['замовлення_id']
+
+        # Перевіряємо, чи є невиконані завдання для цього замовлення (статус "Виконано" в нашій БД має ID=3)
+        cursor.execute("""
+            SELECT COUNT(*) FROM ВИРОБНИЧЕ_ЗАВДАННЯ 
+            WHERE замовлення_id = ? AND статус_id != (SELECT id FROM СТАТУС WHERE назва = 'Виконано')
+        """, (order_id,))
+        incomplete_count = cursor.fetchone()[0]
+
+        # Якщо всі завдання 'Виконано' -> Замовлення 'Виконано'
+        if incomplete_count == 0:
+            cursor.execute(
+                "UPDATE ЗАМОВЛЕННЯ SET статус_id = (SELECT id FROM СТАТУС WHERE назва = 'Виконано') WHERE id = ?",
+                (order_id,))
+        else:
+            # Інакше переводимо замовлення у статус 'В роботі'
+            cursor.execute(
+                "UPDATE ЗАМОВЛЕННЯ SET статус_id = (SELECT id FROM СТАТУС WHERE назва = 'В роботі') WHERE id = ?",
+                (order_id,))
