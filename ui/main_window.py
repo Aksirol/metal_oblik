@@ -5,6 +5,7 @@ from ui.clients_page import ClientsPage
 from ui.dictionaries_page import DictionariesPage
 from ui.orders_page import OrdersPage
 from ui.production_page import ProductionPage
+from ui.reports_page import ReportsPage
 
 
 class MainFrame(ctk.CTkFrame):
@@ -46,9 +47,9 @@ class MainFrame(ctk.CTkFrame):
         elif self.role == "Адміністратор":
             self.add_menu_btn("Клієнти", lambda: self.show_page(ClientsPage))
             self.add_menu_btn("Замовлення", lambda: self.show_page(OrdersPage))
-            self.add_menu_btn("Виробництво", lambda: self.show_page(ProductionPage))  # <--- ОНОВЛЕНО
+            self.add_menu_btn("Виробництво", lambda: self.show_page(ProductionPage))
             self.add_menu_btn("Довідники", lambda: self.show_page(DictionariesPage))
-            self.add_menu_btn("Звіти", lambda: self.show_welcome_screen())
+            self.add_menu_btn("Звіти", lambda: self.show_page(ReportsPage))  # <--- ОНОВЛЕНО
             self.add_menu_btn("Користувачі", lambda: self.show_welcome_screen())
 
         ctk.CTkLabel(self.sidebar, text="").pack(expand=True)

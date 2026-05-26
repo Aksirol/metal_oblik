@@ -220,3 +220,63 @@ def update_task_status(task_id: int, status_name: str):
             cursor.execute(
                 "UPDATE ЗАМОВЛЕННЯ SET статус_id = (SELECT id FROM СТАТУС WHERE назва = 'В роботі') WHERE id = ?",
                 (order_id,))
+
+
+# db/queries.py (додайте в кінець файлу)
+
+def get_orders_report(start_date="", end_date="", client_name="Всі", status_name="Всі", is_urgent=False):
+    with DBManager() as cursor:
+        query = """
+            SELECT з.id, к.повна_назва as клієнт, з.дата_створення, з.дедлайн, 
+                   с.назва as статус, з.термінове, з.загальна_вартість,
+                   COUNT(п.id) as кількість_позицій
+            FROM ЗАМОВЛЕННЯ з
+            JOIN КЛІЄНТ к ON з.клієнт_id = к.id
+            JOIN СТАТУС с ON з.статус_id = с.id
+            LEFT JOIN ПОЗИЦІЯ_ЗАМОВЛЕННЯ п ON з.id = п.замовлення_id
+            WHERE 1=1
+        """
+        params = []
+
+        if start_date:
+            query += " AND з.дата_створення >= ?"
+            params.append(start_date)
+        if end_date:
+            query += " AND з.дата_створення <= ?"
+            params.append(end_date)
+        if client_name != "Всі":
+            query += " AND к.повна_назва = ?"
+            params.append(client_name)
+        if status_name != "Всі":
+            query += " AND с.назва = ?"
+            params.append(status_name)
+        if is_urgent:
+            query += " AND з.термінове = 1"
+
+        query += " GROUP BY з.id ORDER BY з.id DESC"
+        cursor.execute(query, params)
+        return [dict(row) for row in cursor.fetchall()]
+
+
+def get_materials_report(start_date="", end_date=""):
+    with DBManager() as cursor:
+        query = """
+            SELECT м.назва, SUM(вм.кількість_кг) as витрачено_кг, 
+                   SUM(вм.кількість_кг * м.ціна_за_кг) as загальна_вартість
+            FROM ВИКОРИСТАННЯ_МАТЕРІАЛУ вм
+            JOIN МАТЕРІАЛ м ON вм.матеріал_id = м.id
+            JOIN ПОЗИЦІЯ_ЗАМОВЛЕННЯ п ON вм.позиція_id = п.id
+            JOIN ЗАМОВЛЕННЯ з ON п.замовлення_id = з.id
+            WHERE 1=1
+        """
+        params = []
+        if start_date:
+            query += " AND з.дата_створення >= ?"
+            params.append(start_date)
+        if end_date:
+            query += " AND з.дата_створення <= ?"
+            params.append(end_date)
+
+        query += " GROUP BY м.id ORDER BY витрачено_кг DESC"
+        cursor.execute(query, params)
+        return [dict(row) for row in cursor.fetchall()]
