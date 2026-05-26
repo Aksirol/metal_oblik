@@ -60,3 +60,84 @@ def count_client_orders(client_id: int) -> int:
         cursor.execute("SELECT COUNT(*) FROM ЗАМОВЛЕННЯ WHERE клієнт_id = ?", (client_id,))
         row = cursor.fetchone()
         return row[0] if row else 0
+
+
+# db/queries.py (додайте в кінець файлу)
+
+def get_all_clients():
+    with DBManager() as cursor:
+        cursor.execute("SELECT id, повна_назва FROM КЛІЄНТ ORDER BY повна_назва")
+        return [dict(row) for row in cursor.fetchall()]
+
+
+def get_all_types():
+    with DBManager() as cursor:
+        cursor.execute("SELECT id, назва, ціна_за_кг FROM ТИП_КОНСТРУКЦІЇ")
+        return [dict(row) for row in cursor.fetchall()]
+
+
+def get_orders_list(search_term=""):
+    with DBManager() as cursor:
+        query = """
+            SELECT з.id, к.повна_назва as клієнт, с.назва as статус, 
+                   з.дедлайн, з.термінове, з.загальна_вартість
+            FROM ЗАМОВЛЕННЯ з
+            JOIN КЛІЄНТ к ON з.клієнт_id = к.id
+            JOIN СТАТУС с ON з.статус_id = с.id
+            WHERE к.повна_назва LIKE ? OR з.дедлайн LIKE ?
+            ORDER BY з.id DESC
+        """
+        cursor.execute(query, (f"%{search_term}%", f"%{search_term}%"))
+        return [dict(row) for row in cursor.fetchall()]
+
+
+def create_full_order(client_id: int, deadline: str, is_urgent: bool, total_cost: float, items: list):
+    with DBManager() as cursor:
+        # 1. Створюємо ЗАМОВЛЕННЯ (статус_id 1 = "Нове")
+        cursor.execute("""
+            INSERT INTO ЗАМОВЛЕННЯ (клієнт_id, статус_id, дата_створення, дедлайн, термінове, загальна_вартість)
+            VALUES (?, 1, DATE('now'), ?, ?, ?)
+        """, (client_id, deadline, is_urgent, total_cost))
+
+        order_id = cursor.lastrowid
+
+        # 2. Додаємо ПОЗИЦІЇ ЗАМОВЛЕННЯ
+        for item in items:
+            cursor.execute("""
+                INSERT INTO ПОЗИЦІЯ_ЗАМОВЛЕННЯ 
+                (замовлення_id, тип_конструкції_id, кількість, довжина_м, ширина_м, висота_м, маса_кг, вартість)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """, (order_id, item['type_id'], item['qty'], item['L'], item['W'], item['H'], item['mass'], item['cost']))
+
+        # 3. Автоматично створюємо ВИРОБНИЧЕ_ЗАВДАННЯ (статус_id 1 = "Нове")
+        cursor.execute("""
+            INSERT INTO ВИРОБНИЧЕ_ЗАВДАННЯ (замовлення_id, статус_id, планова_дата, примітки)
+            VALUES (?, 1, ?, 'Створено автоматично при оформленні замовлення')
+        """, (order_id, deadline))
+
+        return order_id
+
+# db/queries.py (додайте в кінець файлу)
+
+def get_order_items(order_id: int):
+    with DBManager() as cursor:
+        query = """
+            SELECT п.id, т.назва AS тип, п.кількість, п.довжина_м, п.ширина_м, п.висота_м, п.маса_кг, п.вартість
+            FROM ПОЗИЦІЯ_ЗАМОВЛЕННЯ п
+            JOIN ТИП_КОНСТРУКЦІЇ т ON п.тип_конструкції_id = т.id
+            WHERE п.замовлення_id = ?
+        """
+        cursor.execute(query, (order_id,))
+        return [dict(row) for row in cursor.fetchall()]
+
+def get_order_tasks(order_id: int):
+    with DBManager() as cursor:
+        query = """
+            SELECT в.id, COALESCE(пр.повне_імя, 'Не призначено') AS працівник, с.назва AS статус, в.планова_дата, в.примітки
+            FROM ВИРОБНИЧЕ_ЗАВДАННЯ в
+            LEFT JOIN ПРАЦІВНИК пр ON в.працівник_id = пр.id
+            JOIN СТАТУС с ON в.статус_id = с.id
+            WHERE в.замовлення_id = ?
+        """
+        cursor.execute(query, (order_id,))
+        return [dict(row) for row in cursor.fetchall()]
