@@ -1,5 +1,9 @@
 # db/seeds.py
+import hashlib
 from db.manager import DBManager
+
+def get_hash(pwd):
+    return hashlib.sha256(pwd.encode()).hexdigest()
 
 def seed_initial_data():
     with DBManager() as cursor:
@@ -36,8 +40,13 @@ def seed_initial_data():
             materials
         )
 
-        # Додавання одного адмін-користувача / працівника
-        cursor.execute(
-            "INSERT INTO ПРАЦІВНИК (повне_імя, посада, телефон) VALUES (?, ?, ?)",
-            ("Адміністратор Системи", "Адміністратор", "+380000000000")
+        # Додавання користувачів з різними ролями
+        workers = [
+            ("Адміністратор Системи", "Адміністратор", "+380000000001", "admin", get_hash("admin123")),
+            ("Іван Менеджер", "Менеджер", "+380000000002", "manager", get_hash("manager123")),
+            ("Петро Майстер", "Майстер виробництва", "+380000000003", "master", get_hash("master123"))
+        ]
+        cursor.executemany(
+            "INSERT INTO ПРАЦІВНИК (повне_імя, посада, телефон, логін, пароль_хеш) VALUES (?, ?, ?, ?, ?)",
+            workers
         )

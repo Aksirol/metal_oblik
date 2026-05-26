@@ -79,14 +79,16 @@ def create_all_tables():
             FOREIGN KEY(матеріал_id) REFERENCES МАТЕРІАЛ(id)
         )""")
 
-        # 8. ПРАЦІВНИК
+        # 8. ПРАЦІВНИК (Оновлено для Фази 3)
         cursor.execute("""
-        CREATE TABLE IF NOT EXISTS ПРАЦІВНИК (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            повне_імя TEXT NOT NULL,
-            посада TEXT,
-            телефон TEXT
-        )""")
+                CREATE TABLE IF NOT EXISTS ПРАЦІВНИК (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    повне_імя TEXT NOT NULL,
+                    посада TEXT,
+                    телефон TEXT,
+                    логін TEXT UNIQUE,
+                    пароль_хеш TEXT
+                )""")
 
         # 9. ВИРОБНИЧЕ_ЗАВДАННЯ
         cursor.execute("""
