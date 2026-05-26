@@ -36,3 +36,27 @@ def update_record(table: str, record_id: int, **kwargs):
 def delete_record(table: str, record_id: int):
     with DBManager() as cursor:
         cursor.execute(f"DELETE FROM {table} WHERE id = ?", (record_id,))
+
+def get_clients_paginated(search_term="", page=1, limit=10):
+    offset = (page - 1) * limit
+    with DBManager() as cursor:
+        query = """
+            SELECT * FROM КЛІЄНТ 
+            WHERE повна_назва LIKE ? OR телефон LIKE ? 
+            ORDER BY повна_назва LIMIT ? OFFSET ?
+        """
+        cursor.execute(query, (f"%{search_term}%", f"%{search_term}%", limit, offset))
+        return [dict(row) for row in cursor.fetchall()]
+
+def get_clients_count(search_term=""):
+    with DBManager() as cursor:
+        query = "SELECT COUNT(*) FROM КЛІЄНТ WHERE повна_назва LIKE ? OR телефон LIKE ?"
+        cursor.execute(query, (f"%{search_term}%", f"%{search_term}%"))
+        return cursor.fetchone()[0]
+
+# db/queries.py (додайте в кінець файлу)
+def count_client_orders(client_id: int) -> int:
+    with DBManager() as cursor:
+        cursor.execute("SELECT COUNT(*) FROM ЗАМОВЛЕННЯ WHERE клієнт_id = ?", (client_id,))
+        row = cursor.fetchone()
+        return row[0] if row else 0
