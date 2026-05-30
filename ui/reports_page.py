@@ -110,8 +110,8 @@ class ReportsPage(ctk.CTkFrame):
         orders = q.get_orders_report(sd, ed, cli, stat, urg)
 
         # Перевірка на порожній діапазон (Для T7.4)
-        if not orders and (sd or ed):
-            messagebox.showinfo("Інформація", "За вказаний період дані відсутні")
+        if not orders:
+            messagebox.showinfo("Інформація", "За вказаними фільтрами дані відсутні")
 
         total_sum = 0.0
 

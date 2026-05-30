@@ -1,39 +1,47 @@
-# db/queries.py
 from db.manager import DBManager
 
+# Білий список таблиць для захисту від SQL-ін'єкцій
+ALLOWED_TABLES = {
+    "КЛІЄНТ", "СТАТУС", "ЗАМОВЛЕННЯ", "ТИП_КОНСТРУКЦІЇ",
+    "ПОЗИЦІЯ_ЗАМОВЛЕННЯ", "МАТЕРІАЛ", "ВИКОРИСТАННЯ_МАТЕРІАЛУ",
+    "ПРАЦІВНИК", "ВИРОБНИЧЕ_ЗАВДАННЯ"
+}
+
+def validate_table(table: str):
+    if table not in ALLOWED_TABLES:
+        raise ValueError(f"Помилка безпеки: недопустима таблиця {table}")
 
 def insert_record(table: str, **kwargs):
+    validate_table(table)
     columns = ", ".join(kwargs.keys())
     placeholders = ", ".join("?" for _ in kwargs)
     values = tuple(kwargs.values())
-
     with DBManager() as cursor:
         cursor.execute(f"INSERT INTO {table} ({columns}) VALUES ({placeholders})", values)
         return cursor.lastrowid
 
-
 def select_all(table: str):
+    validate_table(table)
     with DBManager() as cursor:
         cursor.execute(f"SELECT * FROM {table}")
         return [dict(row) for row in cursor.fetchall()]
 
-
 def select_by_id(table: str, record_id: int):
+    validate_table(table)
     with DBManager() as cursor:
         cursor.execute(f"SELECT * FROM {table} WHERE id = ?", (record_id,))
         row = cursor.fetchone()
         return dict(row) if row else None
 
-
 def update_record(table: str, record_id: int, **kwargs):
+    validate_table(table)
     set_clause = ", ".join([f"{col} = ?" for col in kwargs.keys()])
     values = tuple(kwargs.values()) + (record_id,)
-
     with DBManager() as cursor:
         cursor.execute(f"UPDATE {table} SET {set_clause} WHERE id = ?", values)
 
-
 def delete_record(table: str, record_id: int):
+    validate_table(table)
     with DBManager() as cursor:
         cursor.execute(f"DELETE FROM {table} WHERE id = ?", (record_id,))
 
@@ -93,23 +101,34 @@ def get_orders_list(search_term=""):
 
 def create_full_order(client_id: int, deadline: str, is_urgent: bool, total_cost: float, items: list):
     with DBManager() as cursor:
-        # 1. Створюємо ЗАМОВЛЕННЯ (статус_id 1 = "Нове")
+        # 1. ЗАМОВЛЕННЯ
         cursor.execute("""
             INSERT INTO ЗАМОВЛЕННЯ (клієнт_id, статус_id, дата_створення, дедлайн, термінове, загальна_вартість)
             VALUES (?, 1, DATE('now'), ?, ?, ?)
         """, (client_id, deadline, is_urgent, total_cost))
-
         order_id = cursor.lastrowid
 
-        # 2. Додаємо ПОЗИЦІЇ ЗАМОВЛЕННЯ
+        # Отримуємо ID матеріалу за замовчуванням (щоб було що записувати у звіт)
+        cursor.execute("SELECT id FROM МАТЕРІАЛ LIMIT 1")
+        mat_row = cursor.fetchone()
+        default_mat_id = mat_row['id'] if mat_row else 1
+
+        # 2. ПОЗИЦІЇ ЗАМОВЛЕННЯ та ВИКОРИСТАННЯ_МАТЕРІАЛУ
         for item in items:
             cursor.execute("""
                 INSERT INTO ПОЗИЦІЯ_ЗАМОВЛЕННЯ 
                 (замовлення_id, тип_конструкції_id, кількість, довжина_м, ширина_м, висота_м, маса_кг, вартість)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
             """, (order_id, item['type_id'], item['qty'], item['L'], item['W'], item['H'], item['mass'], item['cost']))
+            pos_id = cursor.lastrowid
 
-        # 3. Автоматично створюємо ВИРОБНИЧЕ_ЗАВДАННЯ (статус_id 1 = "Нове")
+            # ЗАПОВНЮЄМО ТАБЛИЦЮ ДЛЯ ФАЗИ 7!
+            cursor.execute("""
+                INSERT INTO ВИКОРИСТАННЯ_МАТЕРІАЛУ (позиція_id, матеріал_id, кількість_кг)
+                VALUES (?, ?, ?)
+            """, (pos_id, default_mat_id, item['mass']))
+
+        # 3. ВИРОБНИЧЕ_ЗАВДАННЯ
         cursor.execute("""
             INSERT INTO ВИРОБНИЧЕ_ЗАВДАННЯ (замовлення_id, статус_id, планова_дата, примітки)
             VALUES (?, 1, ?, 'Створено автоматично при оформленні замовлення')
@@ -117,7 +136,6 @@ def create_full_order(client_id: int, deadline: str, is_urgent: bool, total_cost
 
         return order_id
 
-# db/queries.py (додайте в кінець файлу)
 
 def get_order_items(order_id: int):
     with DBManager() as cursor:

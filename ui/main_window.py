@@ -50,7 +50,6 @@ class MainFrame(ctk.CTkFrame):
             self.add_menu_btn("Виробництво", lambda: self.show_page(ProductionPage))
             self.add_menu_btn("Довідники", lambda: self.show_page(DictionariesPage))
             self.add_menu_btn("Звіти", lambda: self.show_page(ReportsPage))  # <--- ОНОВЛЕНО
-            self.add_menu_btn("Користувачі", lambda: self.show_welcome_screen())
 
         ctk.CTkLabel(self.sidebar, text="").pack(expand=True)
         logout_btn = ctk.CTkButton(self.sidebar, text="Вийти", fg_color="red", hover_color="darkred",
